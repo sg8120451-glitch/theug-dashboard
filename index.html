@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09090f">
+  <title>THE UG • Bot Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div id="loginView" class="login-screen">
+    <div class="login-card">
+      <div class="brand-mark">UG</div>
+      <p class="eyebrow">THE UG • CONTROL CENTER</p>
+      <h1>Manage your<br><span>Discord server.</span></h1>
+      <p class="muted">A clean control panel for your THE UG bot.</p>
+      <button id="loginBtn" class="primary-btn">Continue with Discord</button>
+      <p id="loginStatus" class="small muted">Connect your Discord account to continue.</p>
+    </div>
+  </div>
+  <div id="appView" class="app hidden">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand"><div class="brand-mark small-mark">UG</div><div><b>THE UG</b><small>BOT DASHBOARD</small></div></div>
+      <div class="server-label">YOUR SERVER</div>
+      <select id="guildSelect" class="guild-select"><option value="">Select a server</option></select>
+      <nav id="nav">
+        <button class="nav-item active" data-page="overview">Overview</button>
+        <div class="nav-label">MANAGEMENT</div>
+        <button class="nav-item" data-page="general">General</button>
+        <button class="nav-item" data-page="moderation">Moderation</button>
+        <button class="nav-item" data-page="automod">AutoMod</button>
+        <button class="nav-item" data-page="antinuke">AntiNuke</button>
+        <button class="nav-item" data-page="welcome">Welcome</button>
+        <button class="nav-item" data-page="autorole">AutoRole</button>
+        <button class="nav-item" data-page="logging">Logging</button>
+        <button class="nav-item" data-page="tickets">Tickets</button>
+        <button class="nav-item" data-page="giveaways">Giveaways</button>
+      </nav>
+      <button id="logoutBtn" class="logout-btn">Sign out</button>
+    </aside>
+    <main class="main">
+      <header class="topbar"><button id="menuBtn" class="menu-btn" aria-label="Open menu">☰</button><div><p class="eyebrow">CONTROL PANEL</p><h2 id="pageTitle">Overview</h2></div><div class="user-pill" id="userLabel">Discord user</div></header>
+      <section id="pageContent" class="content"></section>
+      <footer>THE UG Dashboard <span>•</span> Settings preview until bot API is connected</footer>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+</body>
+</html>

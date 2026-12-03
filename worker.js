@@ -12,12 +12,22 @@ export default {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
 
+    if (url.pathname === "/api/health" && request.method === "GET") {
+      return json({ success: true, service: "THE UG Dashboard Worker", checks: {
+        supabaseUrl: Boolean(env.SUPABASE_URL),
+        supabaseKey: Boolean(env.SUPABASE_ANON_KEY || env.SUPABASE_PUBLISHABLE_KEY),
+        botApiUrl: Boolean(env.BOT_API_URL),
+        dashboardSecret: Boolean(env.DASHBOARD_API_SECRET),
+        discordWebhook: Boolean(env.DISCORD_WEBHOOK_URL)
+      } });
+    }
+
     try {
       if (request.method !== "POST" && request.method !== "GET" && request.method !== "PATCH") {
         return json({ error: "Method not allowed." }, 405);
       }
 
-      if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
+      if (!env.SUPABASE_URL || !(env.SUPABASE_ANON_KEY || env.SUPABASE_PUBLISHABLE_KEY)) {
         return json({ error: "Supabase Worker configuration is incomplete." }, 503);
       }
 
@@ -26,7 +36,7 @@ export default {
       const sessionToken = auth.slice(7);
 
       const userResponse = await fetch(env.SUPABASE_URL.replace(/\/$/, "") + "/auth/v1/user", {
-        headers: { "apikey": env.SUPABASE_ANON_KEY, "Authorization": "Bearer " + sessionToken }
+        headers: { "apikey": (env.SUPABASE_ANON_KEY || env.SUPABASE_PUBLISHABLE_KEY), "Authorization": "Bearer " + sessionToken }
       });
       if (!userResponse.ok) return json({ error: "Your dashboard session is invalid. Sign in again." }, 401);
       const authUser = await userResponse.json();

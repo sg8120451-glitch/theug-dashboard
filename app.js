@@ -1,87 +1,32 @@
 (() => {
-  const $ = (id) => document.getElementById(id);
+  const $ = id => document.getElementById(id);
   const cfg = window.THE_UG_CONFIG || {};
   const pages = {
-    overview:["Overview","Your THE UG server control center."],
-    general:["General","Core server and bot preferences."],
-    moderation:["Moderation","Configure moderation feature preferences."],
-    automod:["AutoMod","Review automatic moderation preferences."],
-    antinuke:["AntiNuke","Review protection preferences and trusted access."],
-    welcome:["Welcome","Configure new-member welcome preferences."],
-    autorole:["AutoRole","Configure roles assigned to new members."],
-    logging:["Logging","Choose the events your bot should record."],
-    tickets:["Tickets","Review ticket system preferences."],
-    giveaways:["Giveaways","Review giveaway feature preferences."]
+    overview:["Overview","Your community at a glance."],general:["General","Core preferences for your server."],moderation:["Moderation","Moderation tools and staff workflow."],
+    automod:["AutoMod","Automatic message and spam protection."],security:["Security","AntiNuke, trusted access and server protection."],
+    welcome:["Welcome & AutoRole","New member messages and role assignment."],voice:["Voice","Voice moderation and channel controls."],
+    leveling:["Leveling","XP, ranks and community progression."],tickets:["Tickets","Support panel and ticket preferences."],
+    giveaways:["Giveaways","Giveaway configuration and announcements."],logging:["Logging","Choose the server events to record."],
+    music:["Music","Playback preferences and music controls."],integrations:["Integrations","Connect GitHub and test deployment notifications."],
+    privacy:["Privacy","How THE UG handles limited operational data."]
   };
-  let supabase = null, user = null, session = null, guilds = [];
-  const toast = (message) => { const el=$("toast"); el.textContent=message; el.classList.add("show"); setTimeout(()=>el.classList.remove("show"),2600); };
-  const configured = () => cfg.SUPABASE_URL && !cfg.SUPABASE_URL.includes("YOUR_PROJECT") && cfg.SUPABASE_ANON_KEY && !cfg.SUPABASE_ANON_KEY.includes("YOUR_");
-  if (configured() && window.supabase) supabase = window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);
-  $("loginBtn").addEventListener("click", async () => {
-    if (!supabase) { $("loginStatus").textContent="Add your Supabase URL and anon key in config.js first."; return; }
-    $("loginBtn").disabled=true; $("loginStatus").textContent="Opening Discord sign-in…";
-    const {error}=await supabase.auth.signInWithOAuth({provider:"discord",options:{redirectTo:location.origin+location.pathname,scopes:"identify email guilds"}});
-    if(error){$("loginStatus").textContent=error.message;$("loginBtn").disabled=false;}
-  });
-  async function start(){
-    if(!supabase)return;
-    const {data:{session:currentSession}}=await supabase.auth.getSession();
-    session=currentSession;
-    if(session?.user){user=session.user;showApp();}
-    supabase.auth.onAuthStateChange((_event,nextSession)=>{session=nextSession;if(session?.user){user=session.user;showApp();}else{user=null;session=null;$("appView").classList.add("hidden");$("loginView").classList.remove("hidden");}});
+  let supabase=null,user=null,session=null,guilds=[];
+  const toast=message=>{const el=$("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2800);};
+  const configured=()=>cfg.SUPABASE_URL&&!cfg.SUPABASE_URL.includes("YOUR_PROJECT")&&cfg.SUPABASE_ANON_KEY&&!cfg.SUPABASE_ANON_KEY.includes("YOUR_");
+  if(configured()&&window.supabase)supabase=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);
+  $("loginBtn").addEventListener("click",async()=>{if(!supabase){$("loginStatus").textContent="Set the Supabase project URL and public anon key in config.js first.";return;}const b=$("loginBtn");b.disabled=true;$("loginStatus").textContent="Opening Discord sign-in…";const {error}=await supabase.auth.signInWithOAuth({provider:"discord",options:{redirectTo:location.origin+location.pathname,scopes:"identify email guilds"}});if(error){$("loginStatus").textContent=error.message;b.disabled=false;}});
+  async function start(){if(!supabase)return;const {data:{session:s}}=await supabase.auth.getSession();session=s;if(session?.user){user=session.user;showApp();}supabase.auth.onAuthStateChange((_e,s2)=>{session=s2;if(s2?.user){user=s2.user;showApp();}else{user=null;$("appView").classList.add("hidden");$("loginView").classList.remove("hidden");}});}
+  async function showApp(){$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");$("userLabel").textContent=user.user_metadata?.full_name||user.user_metadata?.name||user.email||"Discord user";await loadGuilds();render("overview");}
+  async function loadGuilds(){const select=$("guildSelect");select.innerHTML='<option value="">Select a server</option>';const token=session?.provider_token;if(!token){select.innerHTML='<option value="">Discord access unavailable</option>';return;}try{const res=await fetch("https://discord.com/api/users/@me/guilds",{headers:{Authorization:"Bearer "+token}});if(!res.ok)throw new Error("Could not load Discord servers. Reconnect Discord and grant server access.");const all=await res.json();guilds=all.filter(g=>{const p=BigInt(g.permissions||"0");return(p&8n)===8n||(p&32n)===32n;});guilds.forEach(g=>{const o=document.createElement("option");o.value=g.id;o.textContent=g.name;select.appendChild(o);});if(!guilds.length)toast("No servers with Administrator or Manage Server permission were found.");}catch(e){toast(e.message);}}
+  const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  function heading(page){const [t,d]=pages[page];return '<div class="page-heading"><div><h1>'+t+'</h1><p>'+d+'</p></div><span class="tag">THE UG · CONTROL CENTER</span></div>';}
+  function render(page){const [title]=pages[page]||pages.overview;$("pageTitle").textContent=title;document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$("sidebar").classList.remove("open");const guild=guilds.find(g=>g.id===$("guildSelect").value);let html=heading(page);
+    if(page==="overview"){html+='<div class="hero"><h2>Welcome to THE UG.</h2><p>Your server tools, settings and developer integrations in one place. Select a server to explore its configuration.</p></div><div class="stats"><div class="stat"><span>DISCORD ACCOUNT</span><strong>Connected</strong></div><div class="stat"><span>MANAGEABLE SERVERS</span><strong>'+guilds.length+'</strong></div><div class="stat"><span>ACTIVE SERVER</span><strong style="font-size:15px">'+(guild?esc(guild.name):"Not selected")+'</strong></div></div><h3 class="section-title">Quick access</h3><div class="quick-grid">'+[['moderation','Moderation','Manage moderation preferences.'],['security','Security','Review server protection settings.'],['welcome','Welcome & AutoRole','Configure member onboarding.'],['integrations','Integrations','Test GitHub and Discord notifications.']].map(x=>'<button class="setting quick-link" data-goto="'+x[0]+'" style="text-align:left;color:inherit;cursor:pointer"><div><h3>'+x[1]+'</h3><p>'+x[2]+'</p></div><span class="tag">OPEN ↗</span></button>').join('')+'</div><div class="notice" style="margin-top:16px">Live server configuration is not connected yet. Feature cards are previews; the webhook test uses a separate secured server endpoint.</div>';}
+    else if(page==="integrations"){html+='<div class="notice">Webhook testing is performed by a Cloudflare Pages Function. The Discord webhook URL must be stored as a server-side secret named <b>DISCORD_WEBHOOK_URL</b>; it is never placed in browser code.</div><div class="integration-grid"><div class="integration-card"><div class="card-top"><div class="icon">GH</div><span class="tag">GITHUB</span></div><h3>GitHub activity</h3><p>Use the GitHub repository webhook with Discord’s <code>/github</code> endpoint for commit notifications.</p><a class="link" href="https://github.com/sg8120451-glitch/theug-dashboard/settings/hooks" target="_blank" rel="noreferrer">Open repository webhooks ↗</a><label class="field-label" for="testGuild">Server to authorize the test</label><select id="testGuild" class="text-input"><option value="">Select a server</option>'+guilds.map(g=>'<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>').join('')+'</select><button id="sendWebhookTest" class="action-btn">Send Discord test message</button><div id="webhookResult" class="result" aria-live="polite"></div></div><div class="integration-card"><div class="card-top"><div class="icon">CF</div><span class="tag">CLOUDFLARE</span></div><h3>Deployment notifications</h3><p>Cloudflare Pages deploys from GitHub. For success/failure announcements, add a GitHub Actions workflow that posts to a protected notification endpoint.</p><p style="margin-top:12px">This test checks that Discord can receive a message. It does not verify Cloudflare deployment events.</p><a class="link" href="https://developers.cloudflare.com/pages/configuration/git-integration/" target="_blank" rel="noreferrer">Cloudflare Pages guide ↗</a></div></div>';}
+    else if(page==="privacy"){html+='<div class="panel"><h3>Limited operational data</h3><p>THE UG processes limited Discord identifiers, server configuration, command interactions and feature-submitted content when needed to provide bot features, maintain reliability and protect communities. THE UG does not sell personal information or intentionally expose private user information.</p><h3 style="margin-top:20px">Storage and infrastructure</h3><p>THE UG operates using its own managed hosting infrastructure. Internal hosting details are private. Information may be processed by Discord and other services under their own policies. No online service can guarantee absolute security.</p><a class="link" href="privacy.html">Read the full Privacy Notice ↗</a></div>';}
+    else{const items={general:['Server prefix','Command replies','Server preferences','Feature access'],moderation:['Moderation logs','Staff action controls','Warning system','Message cleanup'],automod:['Anti-spam','Invite filter','Link filter','Caps filter','Mention limit','Bad-word filter'],security:['AntiNuke protection','Trusted users','AntiBot','Emergency mode','Night mode'],welcome:['Welcome messages','Goodbye messages','Welcome channel','Member auto role','Bot auto role'],voice:['Voice moderation','Voice mute','Voice move','Voice channel lock'],leveling:['XP system','Rank cards','Level announcements','Level roles'],tickets:['Ticket system','Support roles','Ticket logs','Ticket transcripts'],giveaways:['Giveaway commands','Entry reactions','Winner announcements'],logging:['Message events','Member events','Moderation events','Server events'],music:['24/7 mode','Autoplay','Default volume','Now-playing panel']}[page]||[];html+=!guild?'<div class="empty">Select a server you manage from the sidebar to view this category.</div>':'<div class="notice">Preview mode: these switches are visual placeholders and do not change the live bot yet. A permission-checked bot API is required before saving settings.</div><div class="settings-grid">'+items.map((name,i)=>'<div class="setting"><div><h3>'+name+'</h3><p>Configuration preview</p></div><input class="switch preview-switch" type="checkbox" aria-label="'+name+'" data-setting="'+i+'"></div>').join('')+'</div>';}
+    $("pageContent").innerHTML=html;$("pageContent").querySelectorAll(".preview-switch").forEach(el=>el.addEventListener("change",()=>{el.checked=!el.checked;toast("Preview only — live bot API is not connected.");}));$("pageContent").querySelectorAll("[data-goto]").forEach(el=>el.addEventListener("click",()=>render(el.dataset.goto)));const test=$("sendWebhookTest");if(test)test.addEventListener("click",sendWebhookTest);
   }
-  async function showApp(){
-    $("loginView").classList.add("hidden");$("appView").classList.remove("hidden");
-    $("userLabel").textContent=user.user_metadata?.full_name || user.user_metadata?.name || user.email || "Discord user";
-    await loadGuilds();
-    render("overview");
-  }
-  async function loadGuilds(){
-    const select=$("guildSelect"); select.innerHTML='<option value="">Select a server</option>';
-    const token=session?.provider_token;
-    if(!token){select.innerHTML='<option value="">Discord server access unavailable</option>';return;}
-    try{
-      const response=await fetch("https://discord.com/api/users/@me/guilds",{headers:{Authorization:"Bearer "+token}});
-      if(!response.ok)throw new Error("Discord could not return your servers.");
-      const all=await response.json();
-      guilds=all.filter(g=>{const p=BigInt(g.permissions||"0");return (p&8n)===8n||(p&32n)===32n;});
-      guilds.forEach(g=>{const o=document.createElement("option");o.value=g.id;o.textContent=g.name;select.appendChild(o);});
-      if(!guilds.length)toast("No servers with Manage Server or Administrator permission were found.");
-    }catch(e){toast(e.message);}
-  }
-  function render(page){
-    const [title,description]=pages[page]||pages.overview;
-    $("pageTitle").textContent=title;
-    document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
-    const selected=$("guildSelect").value;
-    const server=guilds.find(g=>g.id===selected);
-    let html='<div class="welcome"><h1>'+title+'</h1><p>'+description+'</p></div>';
-    if(!server && page!=="overview"){html+='<div class="empty">Select a server you manage to view its settings.</div>';$("pageContent").innerHTML=html;return;}
-    if(page==="overview"){
-      html+='<div class="stats"><div class="stat"><span>Connected account</span><strong>Discord</strong></div><div class="stat"><span>Available servers</span><strong>'+guilds.length+'</strong></div><div class="stat"><span>Selected server</span><strong>'+(server?escapeHtml(server.name):"None")+'</strong></div></div><div class="panel"><h3>Welcome to THE UG</h3><p>Select a server from the sidebar, then choose a category to review its dashboard controls. Settings are preview-only until the secure bot API is connected.</p></div>';
-    }else{
-      const items={
-        general:["Prefix commands","Slash commands","24/7 music"],
-        moderation:["Moderation logs","Staff actions","Auto timeout"],
-        automod:["Anti-spam","Word filter","Link filter"],
-        antinuke:["Channel protection","Role protection","Ban protection","Trusted users"],
-        welcome:["Welcome messages","Welcome image","Goodbye messages"],
-        autorole:["Member auto role","Bot auto role"],
-        logging:["Message events","Member events","Moderation events","Server events"],
-        tickets:["Ticket panel","Support roles","Ticket transcripts"],
-        giveaways:["Giveaway commands","Winner announcements"]
-      }[page]||[];
-      html+='<div class="notice">Preview mode: these switches do not change your live Discord bot yet. The bot API and permission checks must be connected before controls can save settings.</div><div class="settings-grid">';
-      items.forEach((name,i)=>{html+='<div class="setting"><div><h3>'+name+'</h3><p>Dashboard control preview</p></div><input class="switch" type="checkbox" aria-label="'+name+'" data-preview="'+i+'"></div>';});
-      html+='</div>';
-    }
-    $("pageContent").innerHTML=html;
-    $("pageContent").querySelectorAll("[data-preview]").forEach(input=>input.addEventListener("change",()=>{input.checked=!input.checked;toast("Live bot connection is not configured yet.");}));
-  }
-  function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-  $("nav").addEventListener("click",e=>{const b=e.target.closest("[data-page]");if(b)render(b.dataset.page);});
-  $("guildSelect").addEventListener("change",()=>render("overview"));
-  $("menuBtn").addEventListener("click",()=>$("sidebar").classList.toggle("open"));
-  $("logoutBtn").addEventListener("click",async()=>{if(supabase)await supabase.auth.signOut();});
-  start();
+  async function sendWebhookTest(){const button=$("sendWebhookTest"),result=$("webhookResult"),guildId=$("testGuild")?.value,discordToken=session?.provider_token;if(!guildId){result.textContent="Select a server first.";result.className="result error";return;}if(!session?.access_token||!discordToken){result.textContent="Your sign-in session does not include the required Discord access. Sign out and reconnect Discord with guild access.";result.className="result error";return;}button.disabled=true;button.textContent="Sending…";result.textContent="Checking your server permission and sending a test…";result.className="result";try{const res=await fetch("/api/webhook-test",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({guildId,discordAccessToken:discordToken})});const data=await res.json().catch(()=>({error:"Unexpected server response."}));if(!res.ok)throw new Error(data.error||"Webhook test failed.");result.textContent="Success — Discord accepted the test message. Check your configured updates channel.";result.className="result ok";toast("Discord test message sent.");}catch(e){result.textContent=e.message;result.className="result error";}finally{button.disabled=false;button.textContent="Send Discord test message";}}
+  $("nav").addEventListener("click",e=>{const b=e.target.closest("[data-page]");if(b)render(b.dataset.page);});$("guildSelect").addEventListener("change",()=>render("overview"));$("menuBtn").addEventListener("click",()=>$("sidebar").classList.toggle("open"));$("logoutBtn").addEventListener("click",async()=>{if(supabase)await supabase.auth.signOut();});start();
 })();

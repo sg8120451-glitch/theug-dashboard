@@ -1,37 +1,46 @@
 # THE UG Dashboard
 
-Responsive Discord server dashboard frontend for the THE UG bot.
+A mobile-friendly dark/gold dashboard frontend for THE UG, with Discord sign-in, server selection, configuration previews, a privacy page and a server-side Discord webhook test endpoint.
 
-## Included
-- Dark responsive dashboard with mobile navigation
-- Discord OAuth sign-in through Supabase Auth
-- Server list filtered to Administrator / Manage Server permissions
-- Overview and management pages: General, Moderation, AutoMod, AntiNuke, Welcome, AutoRole, Logging, Tickets and Giveaways
-- Preview-only switches until the secure bot API is connected
-- Cloudflare Workers static assets configuration
+## Dashboard pages
+- Overview
+- General, Moderation, AutoMod and Security
+- Welcome & AutoRole, Voice and Leveling
+- Tickets, Giveaways, Logging and Music
+- Integrations (GitHub links and Discord webhook test)
+- Privacy
 
-## Setup
+The configuration switches are still preview-only. They do not change the live bot until a permission-checked bot API is implemented and connected.
 
-### 1. Supabase
+## Supabase and Discord sign-in
 1. Create a Supabase project.
-2. In **Authentication → Providers**, enable Discord and add the Discord OAuth client ID and client secret.
-3. Copy the Supabase callback URL shown in the Discord provider settings.
-4. In the Discord Developer Portal, add that callback URL as an OAuth2 redirect URI.
-5. In Supabase **Authentication → URL Configuration**, add your deployed dashboard URL to the allowed redirect URLs.
-6. Add the project URL and public anon/publishable key to `config.js`.
+2. In Supabase Authentication → Providers, enable Discord and configure the Discord OAuth client ID and client secret.
+3. Add the Supabase callback URL to the Discord application's OAuth2 redirect URLs.
+4. In Supabase Authentication → URL Configuration, allow the deployed dashboard URL.
+5. Set the project URL and public anon key in `config.js`. Never put a service-role key or Discord client secret in this file.
+6. Ensure the Discord OAuth provider grants the `identify`, `email` (optional) and `guilds` scopes so the dashboard can list servers and check permissions.
 
-### 2. Deploy
-Deploy the repository as a static site on Cloudflare Pages using the repository root as the output directory. The included `wrangler.jsonc` can also be used with Wrangler Workers static assets.
+## Discord webhook test setup (Cloudflare Pages)
+The dashboard does not store or display the Discord webhook URL in browser code.
 
-### 3. Secrets and security
-- Only the public Supabase anon/publishable key belongs in `config.js`.
-- Never commit a Discord bot token, OAuth client secret, or Supabase service-role key.
-- Do not add permissive browser database policies for guild settings. The future API must validate the user's Discord guild permissions server-side before changing settings.
+In Cloudflare Pages → your project → Settings → Variables and Secrets, configure these for the production environment (and preview too if you want to test preview deployments):
+- `SUPABASE_URL` — your Supabase project URL.
+- `SUPABASE_ANON_KEY` — the public Supabase anon key.
+- `DISCORD_WEBHOOK_URL` — a Discord incoming webhook URL. Store this as a **secret**, not a plain-text frontend variable.
 
-## Current integration status
-The dashboard UI and Discord sign-in flow are in place. The category switches are deliberately preview-only. They do not currently change the live bot or persist settings.
+Deploy the branch after review. Then sign in to the dashboard, select a server where your signed-in Discord account has Administrator or Manage Server permission, open Integrations and press **Send Discord test message**.
 
-Live management requires a separate authenticated API connected to THE UG bot. That API must verify the signed-in Discord user's permission in the selected guild on every request. Keep all bot credentials on the server, never in browser JavaScript.
+The Pages Function at `/api/webhook-test` validates the Supabase session, confirms that the Discord OAuth identity matches the signed-in account, checks the selected server permission, and only then posts a test embed to the server-side webhook. It does not return the webhook URL to the browser.
 
-## Configuration
-Edit `config.js` and replace the two Supabase placeholders. `DISCORD_CLIENT_ID` is informational for the frontend; the Discord OAuth provider credentials are configured in Supabase.
+## GitHub commit notifications
+For GitHub's built-in Discord commit notifications, create a Discord webhook in the target channel, then add a repository webhook with the Discord URL ending in `/github`, content type `application/json`, SSL verification enabled, and push events selected. Keep that URL private. This is separate from the dashboard's test endpoint.
+
+## Cloudflare deployment notifications
+Cloudflare Pages can deploy from GitHub automatically. To post deploy success/failure messages, add a GitHub Actions workflow or a protected deployment-notification endpoint. The dashboard's test button only verifies delivery to Discord; it does not prove that deployment event notifications are configured.
+
+## Security and limitations
+- Never commit Discord bot tokens, OAuth client secrets, Supabase service-role keys or webhook URLs.
+- The dashboard's server settings are preview-only until the authenticated bot API is built.
+- Do not add permissive browser database policies for guild settings.
+- Re-check guild permissions server-side for every future settings read/write.
+- Use rate limits and audit logs for future management endpoints.
